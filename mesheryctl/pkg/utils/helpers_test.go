@@ -817,6 +817,94 @@ func TestValidId(t *testing.T) {
 	}
 }
 
+func TestValidName(t *testing.T) {
+	const (
+		idA = "dc76a1b2-0000-4000-8000-000000000001"
+		idB = "d4e5f6a7-0000-4000-8000-000000000002"
+		idC = "1a2b3c4d-0000-4000-8000-000000000003"
+	)
+	tests := []struct {
+		name       string
+		entries    []struct{ Name, ID string }
+		input      string
+		wantName   string
+		wantID     string
+		wantIsName bool
+		wantErr    error
+	}{
+		{
+			name: "given an exact name when ValidName then it wins over a longer name that has it as a prefix",
+			entries: []struct{ Name, ID string }{
+				{"nginx", idA},
+				{"nginx-staging", idB},
+			},
+			input:      "nginx",
+			wantName:   "nginx",
+			wantID:     idA,
+			wantIsName: true,
+		},
+		{
+			name: "given a prefix of one name when ValidName then the full name is returned",
+			entries: []struct{ Name, ID string }{
+				{"nginx", idA},
+				{"kuma-test", idB},
+			},
+			input:      "kuma",
+			wantName:   "kuma-test",
+			wantID:     idB,
+			wantIsName: true,
+		},
+		{
+			name: "given a prefix shared by several names when ValidName then an ambiguity error lists them all",
+			entries: []struct{ Name, ID string }{
+				{"nginx-staging", idA},
+				{"nginx", idB},
+				{"nginx-prod", idC},
+			},
+			input:   "ngin",
+			wantErr: ErrAmbiguousName("ngin", []string{"nginx", "nginx-prod", "nginx-staging"}),
+		},
+		{
+			name: "given input matching no name when ValidName then nothing is reported",
+			entries: []struct{ Name, ID string }{
+				{"nginx", idA},
+			},
+			input:      "missing",
+			wantIsName: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				entries := make([]string, 0, len(tt.entries))
+				for _, e := range tt.entries {
+					entries = append(entries, fmt.Sprintf(`{"name":%q,"id":%q}`, e.Name, e.ID))
+				}
+				_, _ = fmt.Fprintf(w, `{"filters":[%s]}`, strings.Join(entries, ","))
+			}))
+			defer server.Close()
+			setupAuthenticatedContext(t, server.URL)
+
+			gotName, gotID, gotIsName, err := ValidName(server.URL, tt.input, "filter")
+
+			if tt.wantErr != nil {
+				if err == nil {
+					t.Fatalf("expected error %v, got nil", tt.wantErr)
+				}
+				AssertMeshkitErrorsEqual(t, err, tt.wantErr)
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if gotName != tt.wantName || gotID != tt.wantID || gotIsName != tt.wantIsName {
+				t.Errorf("ValidName got = (%q, %q, %v), want (%q, %q, %v)",
+					gotName, gotID, gotIsName, tt.wantName, tt.wantID, tt.wantIsName)
+			}
+		})
+	}
+}
+
 func TestValidId_MultiPage(t *testing.T) {
 	const (
 		idA = "dc76a1b2-0000-4000-8000-000000000001"

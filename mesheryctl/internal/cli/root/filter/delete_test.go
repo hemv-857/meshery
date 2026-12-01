@@ -86,6 +86,26 @@ func TestDeleteCmd(t *testing.T) {
 			ExpectedResponse: "delete.rollout.output.golden",
 			ExpectError:      false,
 		},
+		{
+			Name: "Ambiguous name prefix is rejected without deleting",
+			Args: []string{"delete", "nginx"},
+			URLs: []utils.MockURL{
+				{
+					Method:       "GET",
+					URL:          testContext.BaseURL + "/api/filter?pagesize=10000",
+					Response:     "filter.ambiguous.api.response.golden",
+					ResponseCode: 200,
+				},
+				{
+					Method:       "GET",
+					URL:          testContext.BaseURL + "/api/filter?page_size=10000",
+					Response:     "filter.ambiguous.api.response.golden",
+					ResponseCode: 200,
+				},
+			},
+			ExpectError:   true,
+			ExpectedError: utils.ErrInvalidNameOrID(utils.ErrAmbiguousName("nginx", []string{"nginx-prod", "nginx-staging"})),
+		},
 	}
 
 	// Run tests

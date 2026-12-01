@@ -103,8 +103,30 @@ func TestDeleteCmd(t *testing.T) {
 					ResponseCode: 200,
 				},
 			},
-			ExpectError:   true,
-			ExpectedError: utils.ErrInvalidNameOrID(utils.ErrAmbiguousName("nginx", []string{"nginx-prod", "nginx-staging"})),
+			ExpectError:     true,
+			ExpectedError:   utils.ErrInvalidNameOrID(utils.ErrAmbiguousName("nginx", []string{"nginx-prod", "nginx-staging"})),
+			ExpectedErrText: `"nginx" matches 2 items, including: nginx-prod, nginx-staging`,
+		},
+		{
+			Name: "Ambiguous duplicate name is rejected without deleting",
+			Args: []string{"delete", "nginx"},
+			URLs: []utils.MockURL{
+				{
+					Method:       "GET",
+					URL:          testContext.BaseURL + "/api/filter?pagesize=10000",
+					Response:     "filter.duplicate-name.api.response.golden",
+					ResponseCode: 200,
+				},
+				{
+					Method:       "GET",
+					URL:          testContext.BaseURL + "/api/filter?page_size=10000",
+					Response:     "filter.duplicate-name.api.response.golden",
+					ResponseCode: 200,
+				},
+			},
+			ExpectError:     true,
+			ExpectedError:   utils.ErrInvalidNameOrID(utils.ErrAmbiguousName("nginx", []string{"5f1b6c2d-0000-4000-8000-00000000000a", "5f1b6c2d-0000-4000-8000-00000000000b"})),
+			ExpectedErrText: `"nginx" matches 2 items, including: 5f1b6c2d-0000-4000-8000-00000000000a, 5f1b6c2d-0000-4000-8000-00000000000b`,
 		},
 	}
 

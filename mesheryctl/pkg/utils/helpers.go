@@ -804,11 +804,11 @@ func parseTotalCount(dat map[string]interface{}) (int64, bool) {
 	return 0, false
 }
 
-// GetName returns a of name:id from meshery server endpoint /api/{configurations}
-func GetName(mesheryServerUrl, configuration string) (map[string]string, error) {
+// GetName returns a map of name to IDs from meshery server endpoint /api/{configurations}
+func GetName(mesheryServerUrl, configuration string) (map[string][]string, error) {
 	url := mesheryServerUrl + "/api/" + configuration + "?page_size=10000"
 	configType := configuration + "s"
-	nameIdMap := make(map[string]string)
+	nameIdMap := make(map[string][]string)
 	req, err := NewRequest("GET", url, nil)
 	if err != nil {
 		return nameIdMap, err
@@ -835,7 +835,11 @@ func GetName(mesheryServerUrl, configuration string) (map[string]string, error) 
 		return nameIdMap, ErrNotFound(errors.New("no results found"))
 	}
 	for _, config := range dat[configType].([]interface{}) {
-		nameIdMap[config.(map[string]interface{})["name"].(string)] = config.(map[string]interface{})["id"].(string)
+		name := config.(map[string]interface{})["name"].(string)
+		id := config.(map[string]interface{})["id"].(string)
+		if !StringInSlice(id, nameIdMap[name]) {
+			nameIdMap[name] = append(nameIdMap[name], id)
+		}
 	}
 	return nameIdMap, nil
 }
@@ -899,8 +903,11 @@ func ValidName(mesheryServerUrl, args string, configuration string) (string, str
 		return "", "", false, err
 	}
 
-	if ID, ok := nameIdMap[args]; ok {
-		return args, ID, true, nil
+	if ids, ok := nameIdMap[args]; ok {
+		if len(ids) == 1 {
+			return args, ids[0], true, nil
+		}
+		return "", "", false, ErrAmbiguousName(args, ids)
 	}
 
 	matches := make([]string, 0, 1)
@@ -915,7 +922,12 @@ func ValidName(mesheryServerUrl, args string, configuration string) (string, str
 	case 0:
 		return "", "", false, nil
 	case 1:
-		return matches[0], nameIdMap[matches[0]], true, nil
+		name := matches[0]
+		ids := nameIdMap[name]
+		if len(ids) == 1 {
+			return name, ids[0], true, nil
+		}
+		return "", "", false, ErrAmbiguousName(args, ids)
 	default:
 		return "", "", false, ErrAmbiguousName(args, matches)
 	}

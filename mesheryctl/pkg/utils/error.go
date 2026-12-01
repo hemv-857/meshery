@@ -4,6 +4,7 @@ import (
 	stdErrors "errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -505,9 +506,11 @@ func ErrAmbiguousID(prefix string, matches []string) error {
 // Choosing one of them would be arbitrary, and the only caller deletes what it
 // resolves, so the prefix is rejected instead.
 func ErrAmbiguousName(prefix string, matches []string) error {
+	sorted := append([]string(nil), matches...)
+	sort.Strings(sorted)
 	return errors.New(ErrAmbiguousNameCode, errors.Alert,
 		[]string{"Ambiguous name prefix"},
-		[]string{fmt.Sprintf("%q matches %d items, including: %s", prefix, len(matches), strings.Join(matches[:min(10, len(matches))], ", "))},
+		[]string{fmt.Sprintf("%q matches %d items, including: %s", prefix, len(sorted), strings.Join(sorted[:min(10, len(sorted))], ", "))},
 		[]string{"The provided name prefix is shared by more than one item."},
 		[]string{"Provide more characters of the name, or the full name."})
 }

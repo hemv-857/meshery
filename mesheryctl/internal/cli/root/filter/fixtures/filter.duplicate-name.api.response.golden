@@ -1,0 +1,24 @@
+{
+  "page": 0,
+  "pageSize": 10000,
+  "filters": [
+    {
+      "id": "5f1b6c2d-0000-4000-8000-00000000000a",
+      "name": "nginx",
+      "owner": "user1234-5678-90ab-cdef-1234567890ab",
+      "filterFile": "base64encodedcontent",
+      "visibility": "public",
+      "createdAt": "2025-01-01T00:00:00Z",
+      "updatedAt": "2025-01-01T00:00:00Z"
+    },
+    {
+      "id": "5f1b6c2d-0000-4000-8000-00000000000b",
+      "name": "nginx",
+      "owner": "user1234-5678-90ab-cdef-1234567890ab",
+      "filterFile": "base64encodedcontent",
+      "visibility": "private",
+      "createdAt": "2025-01-02T00:00:00Z",
+      "updatedAt": "2025-01-02T00:00:00Z"
+    }
+  ]
+}

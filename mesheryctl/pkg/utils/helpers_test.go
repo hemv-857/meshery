@@ -15,6 +15,7 @@ import (
 
 	"github.com/meshery/meshery/mesheryctl/internal/cli/root/config"
 	"github.com/meshery/meshery/mesheryctl/pkg/constants"
+	meshkitErrors "github.com/meshery/meshkit/errors"
 	"github.com/meshery/schemas/models/core"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
@@ -824,13 +825,15 @@ func TestValidName(t *testing.T) {
 		idC = "1a2b3c4d-0000-4000-8000-000000000003"
 	)
 	tests := []struct {
-		name       string
-		entries    []struct{ Name, ID string }
-		input      string
-		wantName   string
-		wantID     string
-		wantIsName bool
-		wantErr    error
+		name        string
+		entries     []struct{ Name, ID string }
+		input       string
+		wantName    string
+		wantID      string
+		wantIsName  bool
+		wantErr     error
+		wantErrCode string
+		wantErrText string
 	}{
 		{
 			name: "given an exact name when ValidName then it wins over a longer name that has it as a prefix",
@@ -861,8 +864,44 @@ func TestValidName(t *testing.T) {
 				{"nginx", idB},
 				{"nginx-prod", idC},
 			},
-			input:   "ngin",
-			wantErr: ErrAmbiguousName("ngin", []string{"nginx", "nginx-prod", "nginx-staging"}),
+			input:       "ngin",
+			wantErr:     ErrAmbiguousName("ngin", []string{"nginx", "nginx-prod", "nginx-staging"}),
+			wantErrCode: "mesheryctl-1277",
+			wantErrText: `"ngin" matches 3 items, including: nginx, nginx-prod, nginx-staging`,
+		},
+		{
+			name: "given several filters sharing one name when ValidName then an ambiguity error lists the IDs",
+			entries: []struct{ Name, ID string }{
+				{"nginx", idA},
+				{"nginx", idB},
+			},
+			input:       "nginx",
+			wantErr:     ErrAmbiguousName("nginx", []string{idA, idB}),
+			wantErrCode: "mesheryctl-1277",
+			wantErrText: `"nginx" matches 2 items, including: d4e5f6a7-0000-4000-8000-000000000002, dc76a1b2-0000-4000-8000-000000000001`,
+		},
+		{
+			name: "given a prefix resolving to one name shared by several filters when ValidName then an ambiguity error lists the IDs",
+			entries: []struct{ Name, ID string }{
+				{"nginx", idA},
+				{"nginx", idB},
+				{"kuma-test", idC},
+			},
+			input:       "ngin",
+			wantErr:     ErrAmbiguousName("ngin", []string{idA, idB}),
+			wantErrCode: "mesheryctl-1277",
+			wantErrText: `"ngin" matches 2 items, including: d4e5f6a7-0000-4000-8000-000000000002, dc76a1b2-0000-4000-8000-000000000001`,
+		},
+		{
+			name: "given several filters sharing one name and ID when ValidName then the ID is listed once",
+			entries: []struct{ Name, ID string }{
+				{"nginx", idA},
+				{"nginx", idA},
+			},
+			input:      "nginx",
+			wantName:   "nginx",
+			wantID:     idA,
+			wantIsName: true,
 		},
 		{
 			name: "given input matching no name when ValidName then nothing is reported",
@@ -892,6 +931,12 @@ func TestValidName(t *testing.T) {
 					t.Fatalf("expected error %v, got nil", tt.wantErr)
 				}
 				AssertMeshkitErrorsEqual(t, err, tt.wantErr)
+				if tt.wantErrCode != "" && meshkitErrors.GetCode(err) != tt.wantErrCode {
+					t.Errorf("ValidName error code = %q, want %q", meshkitErrors.GetCode(err), tt.wantErrCode)
+				}
+				if tt.wantErrText != "" && !strings.HasPrefix(meshkitErrors.GetLDescription(err), tt.wantErrText) {
+					t.Errorf("ValidName error = %q, want it to start with %q", meshkitErrors.GetLDescription(err), tt.wantErrText)
+				}
 				return
 			}
 			if err != nil {

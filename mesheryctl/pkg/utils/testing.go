@@ -724,6 +724,7 @@ type MesheryMultiURLCommamdTest struct {
 	ExpectError      bool
 	IsOutputGolden   bool
 	ExpectedError    error
+	ExpectedErrText  string
 }
 
 func RunMesheryctlMultiURLTests(t *testing.T, updateGoldenFile *bool, cmd *cobra.Command, tests []MesheryMultiURLCommamdTest, commandDir string, commandName string, resetVariables func()) {
@@ -773,6 +774,9 @@ func RunMesheryctlMultiURLTests(t *testing.T, updateGoldenFile *bool, cmd *cobra
 						return
 					}
 					AssertMeshkitErrorsEqual(t, err, tt.ExpectedError)
+					if tt.ExpectedErrText != "" && !strings.Contains(errors.GetLDescription(err), tt.ExpectedErrText) {
+						t.Fatalf("error %q does not contain expected text %q", errors.GetLDescription(err), tt.ExpectedErrText)
+					}
 					return
 				}
 				// Unexpected error - fail immediately

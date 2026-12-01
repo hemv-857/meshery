@@ -2306,6 +2306,15 @@
         "short_description": "Unexpected answer to sign-up request",
         "probable_cause": "The provider does not implement the account sign-up API\nThe provider is misconfigured or temporarily unavailable",
         "suggested_remediation": "Verify the provider supports sign-up and try again later"
+      },
+      "1277": {
+        "name": "ErrAmbiguousNameCode",
+        "code": "1277",
+        "severity": "Alert",
+        "long_description": "",
+        "short_description": "Ambiguous name prefix",
+        "probable_cause": "The provided name prefix is shared by more than one item.",
+        "suggested_remediation": "Provide more characters of the name, or the full name."
       }
     }
   }
